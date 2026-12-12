@@ -1,9 +1,9 @@
 package com.laawe.purchasing.auth.controller;
 
-import com.laawe.purchasing.auth.model.request.LoginRequest;
-import com.laawe.purchasing.auth.model.request.LogoutRequest;
-import com.laawe.purchasing.auth.model.request.RefreshTokenRequest;
-import com.laawe.purchasing.auth.model.response.GenericApiResponse;
+import com.laawe.purchasing.auth.dto.request.LoginRequest;
+import com.laawe.purchasing.auth.dto.request.LogoutRequest;
+import com.laawe.purchasing.auth.dto.request.RefreshTokenRequest;
+import com.laawe.purchasing.common.response.GenericApiResponse;
 import com.laawe.purchasing.auth.service.AuthService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
@@ -19,7 +19,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-import static com.laawe.purchasing.auth.config.constant.AppConstant.*;
+import static com.laawe.purchasing.auth.constant.AppConstant.*;
 
 @RestController
 @RequiredArgsConstructor

@@ -1,4 +1,4 @@
-package com.laawe.purchasing.auth.utility;
+package com.laawe.purchasing.auth.util;
 
 import java.time.Instant;
 import java.time.LocalDateTime;

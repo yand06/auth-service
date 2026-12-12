@@ -1,4 +1,4 @@
-package com.laawe.purchasing.auth.model.dto;
+package com.laawe.purchasing.auth.dto;
 
 import java.time.LocalDateTime;
 import java.util.UUID;

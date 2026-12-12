@@ -1,11 +1,11 @@
-package com.laawe.purchasing.auth.model.request;
+package com.laawe.purchasing.auth.dto.request;
 
 import jakarta.validation.constraints.NotBlank;
 import lombok.Data;
 
 @Data
-public class LogoutRequest {
+public class RefreshTokenRequest {
 
     @NotBlank(message = "Refresh token is required")
-    private String securityKey;
+    private String refreshToken;
 }

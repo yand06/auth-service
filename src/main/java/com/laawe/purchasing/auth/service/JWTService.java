@@ -1,7 +1,7 @@
 package com.laawe.purchasing.auth.service;
 
-import com.laawe.purchasing.auth.model.request.LogoutRequest;
-import com.laawe.purchasing.auth.model.response.TokenInfo;
+import com.laawe.purchasing.auth.dto.request.LogoutRequest;
+import com.laawe.purchasing.auth.dto.response.TokenInfo;
 import com.nimbusds.jwt.JWTClaimsSet;
 import jakarta.servlet.http.HttpServletRequest;
 

@@ -1,10 +1,10 @@
-package com.laawe.purchasing.auth.model.entity;
+package com.laawe.purchasing.auth.entity;
 
 import jakarta.persistence.*;
 import lombok.*;
 import java.util.UUID;
 
-import static com.laawe.purchasing.auth.config.constant.AppConstant.*;
+import static com.laawe.purchasing.auth.constant.AppConstant.*;
 
 @Entity
 @Table(name = TABLE_ROLE, schema = PUBLIC)
@@ -12,7 +12,7 @@ import static com.laawe.purchasing.auth.config.constant.AppConstant.*;
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder
-public class M_Role {
+public class Role {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     @Column(name = ROLE_ID)

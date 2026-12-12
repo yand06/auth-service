@@ -1,8 +1,8 @@
 package com.laawe.purchasing.auth.controller;
 
-import com.laawe.purchasing.auth.model.request.ChangePasswordRequest;
-import com.laawe.purchasing.auth.model.request.UserRegisterRequest;
-import com.laawe.purchasing.auth.model.response.GenericApiResponse;
+import com.laawe.purchasing.auth.dto.request.ChangePasswordRequest;
+import com.laawe.purchasing.auth.dto.request.UserRegisterRequest;
+import com.laawe.purchasing.common.response.GenericApiResponse;
 import com.laawe.purchasing.auth.service.AdminUserService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -15,7 +15,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
-import static com.laawe.purchasing.auth.config.constant.AppConstant.*;
+import static com.laawe.purchasing.auth.constant.AppConstant.*;
 
 @RestController
 @RequiredArgsConstructor

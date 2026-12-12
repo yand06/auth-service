@@ -1,4 +1,4 @@
-package com.laawe.purchasing.auth.utility;
+package com.laawe.purchasing.auth.util;
 
 import com.laawe.purchasing.auth.repository.UserRepository;
 

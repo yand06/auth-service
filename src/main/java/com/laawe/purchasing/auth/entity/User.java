@@ -1,4 +1,4 @@
-package com.laawe.purchasing.auth.model.entity;
+package com.laawe.purchasing.auth.entity;
 
 import jakarta.persistence.*;
 import lombok.*;
@@ -6,7 +6,7 @@ import lombok.*;
 import java.time.LocalDateTime;
 import java.util.UUID;
 
-import static com.laawe.purchasing.auth.config.constant.AppConstant.*;
+import static com.laawe.purchasing.auth.constant.AppConstant.*;
 
 @Entity
 @Table(name = TABLE_USER, schema = PUBLIC)
@@ -15,7 +15,7 @@ import static com.laawe.purchasing.auth.config.constant.AppConstant.*;
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder
-public class M_User {
+public class User {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     @Column(name = USER_ID)
@@ -41,10 +41,10 @@ public class M_User {
 
     @ManyToOne(fetch = FetchType.EAGER)
     @JoinColumn(name = USER_ROLE_ID, nullable = false)
-    private M_Role role;
+    private Role role;
 
     @OneToOne(mappedBy = USER)
-    private M_User_Detail userDetail;
+    private UserDetail userDetail;
 
     @Column(name = USER_STATUS)
     private Integer status;

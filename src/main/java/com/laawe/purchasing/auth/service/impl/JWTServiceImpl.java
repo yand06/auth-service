@@ -1,10 +1,10 @@
 package com.laawe.purchasing.auth.service.impl;
 
-import com.laawe.purchasing.auth.config.constant.ResponseCode;
-import com.laawe.purchasing.auth.config.i18n.Translator;
-import com.laawe.purchasing.auth.controller.handler.BusinessException;
-import com.laawe.purchasing.auth.model.request.LogoutRequest;
-import com.laawe.purchasing.auth.model.response.TokenInfo;
+import com.laawe.purchasing.auth.dto.request.LogoutRequest;
+import com.laawe.purchasing.auth.dto.response.TokenInfo;
+import com.laawe.purchasing.common.constant.ResponseCode;
+import com.laawe.purchasing.common.exception.BusinessException;
+import com.laawe.purchasing.common.i18n.Translator;
 import com.laawe.purchasing.auth.service.JWTService;
 import com.nimbusds.jose.JWSAlgorithm;
 import com.nimbusds.jose.JWSHeader;
@@ -29,7 +29,7 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
 
-import static com.laawe.purchasing.auth.config.constant.AppConstant.*;
+import static com.laawe.purchasing.auth.constant.AppConstant.*;
 
 @RequiredArgsConstructor
 @Slf4j

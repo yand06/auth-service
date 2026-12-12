@@ -1,19 +1,19 @@
 package com.laawe.purchasing.auth.service.impl;
 
 import com.laawe.purchasing.auth.config.SecurityConfig;
-import com.laawe.purchasing.auth.config.constant.ResponseCode;
-import com.laawe.purchasing.auth.config.i18n.Translator;
-import com.laawe.purchasing.auth.controller.handler.BusinessException;
-import com.laawe.purchasing.auth.model.dto.AllUsersDTO;
-import com.laawe.purchasing.auth.model.dto.UserProfileDTO;
-import com.laawe.purchasing.auth.model.entity.M_Role;
-import com.laawe.purchasing.auth.model.entity.M_User;
-import com.laawe.purchasing.auth.model.entity.M_User_Detail;
-import com.laawe.purchasing.auth.model.request.ChangePasswordRequest;
-import com.laawe.purchasing.auth.model.request.UserRegisterRequest;
-import com.laawe.purchasing.auth.model.response.AllUsersResponse;
-import com.laawe.purchasing.auth.model.response.GenericApiResponse;
-import com.laawe.purchasing.auth.model.response.ProfileResponse;
+import com.laawe.purchasing.auth.dto.AllUsersDTO;
+import com.laawe.purchasing.auth.dto.UserProfileDTO;
+import com.laawe.purchasing.auth.dto.request.ChangePasswordRequest;
+import com.laawe.purchasing.auth.dto.request.UserRegisterRequest;
+import com.laawe.purchasing.auth.dto.response.AllUsersResponse;
+import com.laawe.purchasing.auth.dto.response.ProfileResponse;
+import com.laawe.purchasing.auth.entity.Role;
+import com.laawe.purchasing.auth.entity.User;
+import com.laawe.purchasing.auth.entity.UserDetail;
+import com.laawe.purchasing.common.constant.ResponseCode;
+import com.laawe.purchasing.common.exception.BusinessException;
+import com.laawe.purchasing.common.i18n.Translator;
+import com.laawe.purchasing.common.response.GenericApiResponse;
 import com.laawe.purchasing.auth.repository.RoleRepository;
 import com.laawe.purchasing.auth.repository.UserDetailRepository;
 import com.laawe.purchasing.auth.repository.UserRepository;
@@ -31,9 +31,9 @@ import org.springframework.stereotype.Service;
 import java.time.LocalDateTime;
 import java.util.UUID;
 
-import static com.laawe.purchasing.auth.config.constant.AppConstant.DEFAULT_PASSWORD;
-import static com.laawe.purchasing.auth.config.constant.AppConstant.SUPERUSER_ROLE_NAME;
-import static com.laawe.purchasing.auth.utility.GeneralHelper.*;
+import static com.laawe.purchasing.auth.constant.AppConstant.DEFAULT_PASSWORD;
+import static com.laawe.purchasing.auth.constant.AppConstant.SUPERUSER_ROLE_NAME;
+import static com.laawe.purchasing.auth.util.GeneralHelper.*;
 import static org.springframework.data.web.config.EnableSpringDataWebSupport.PageSerializationMode.VIA_DTO;
 
 @Service
@@ -100,14 +100,14 @@ public class AdminUserServiceImpl implements AdminUserService {
             throw new BusinessException(ResponseCode.PHONE_NUMBER_EXISTS, Translator.toLocale(ResponseCode.PHONE_NUMBER_EXISTS.getMessageKey()));
         }
 
-        M_Role role = roleRepository.findByName(userRegisterRequest.getUserRole().toUpperCase())
+        Role role = roleRepository.findByName(userRegisterRequest.getUserRole().toUpperCase())
                 .orElseThrow(() -> new BusinessException(ResponseCode.ROLE_NOT_FOUND, Translator.toLocale(ResponseCode.ROLE_NOT_FOUND.getMessageKey())));
 
         String hasPassword = securityConfig.passwordEncoder().encode(DEFAULT_PASSWORD);
 
         String employeeID = generateEmployeeId(userRegisterRequest.getUserDepartmentName(), userRegisterRequest.getUserRole().toUpperCase(), userRepository);
 
-        M_User newUser = M_User.builder()
+        User newUser = User.builder()
                 .idf(UUID.randomUUID())
                 .username(userRegisterRequest.getUserUsername())
                 .email(userRegisterRequest.getUserEmail())
@@ -121,7 +121,7 @@ public class AdminUserServiceImpl implements AdminUserService {
                 .employeeId(employeeID)
                 .build();
 
-        M_User_Detail newUserDetail = M_User_Detail.builder()
+        UserDetail newUserDetail = UserDetail.builder()
                 .userDetailIdf(UUID.randomUUID())
                 .user(newUser)
                 .userAvatar(userRegisterRequest.getUserAvatar())
@@ -140,7 +140,7 @@ public class AdminUserServiceImpl implements AdminUserService {
     @Transactional
     public GenericApiResponse<?> changePassword(ChangePasswordRequest changePasswordRequest, String loggedInUserIdf) {
 
-        M_User user = userRepository.findByIdf(UUID.fromString(loggedInUserIdf))
+        User user = userRepository.findByIdf(UUID.fromString(loggedInUserIdf))
                 .orElseThrow(() -> new BusinessException(
                         ResponseCode.USER_NOT_FOUND,
                         Translator.toLocale(ResponseCode.USER_NOT_FOUND.getMessageKey()))

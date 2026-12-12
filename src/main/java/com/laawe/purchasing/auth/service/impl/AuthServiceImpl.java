@@ -1,19 +1,22 @@
 package com.laawe.purchasing.auth.service.impl;
 
-import com.laawe.purchasing.auth.config.constant.ResponseCode;
-import com.laawe.purchasing.auth.config.i18n.Translator;
-import com.laawe.purchasing.auth.controller.handler.BusinessException;
-import com.laawe.purchasing.auth.model.entity.M_User;
-import com.laawe.purchasing.auth.model.request.LoginRequest;
-import com.laawe.purchasing.auth.model.request.LogoutRequest;
-import com.laawe.purchasing.auth.model.request.RefreshTokenRequest;
-import com.laawe.purchasing.auth.model.response.GenericApiResponse;
-import com.laawe.purchasing.auth.model.response.LoginResponse;
-import com.laawe.purchasing.auth.model.response.TokenInfo;
+import com.laawe.purchasing.auth.dto.request.LoginRequest;
+import com.laawe.purchasing.auth.dto.request.LogoutRequest;
+import com.laawe.purchasing.auth.dto.request.RefreshTokenRequest;
+import com.laawe.purchasing.auth.dto.response.LoginResponse;
+import com.laawe.purchasing.auth.dto.response.TokenInfo;
+import com.laawe.purchasing.auth.entity.User;
+import com.laawe.purchasing.common.constant.ResponseCode;
+import com.laawe.purchasing.common.dto.LogRequest;
+import com.laawe.purchasing.common.exception.BusinessException;
+import com.laawe.purchasing.common.i18n.Translator;
+import com.laawe.purchasing.common.response.GenericApiResponse;
 import com.laawe.purchasing.auth.repository.UserRepository;
 import com.laawe.purchasing.auth.service.AuthService;
 import com.laawe.purchasing.auth.service.JWTService;
-import com.laawe.purchasing.auth.utility.TimeHelper;
+import com.laawe.purchasing.auth.service.kafka.producer.LoggerProducerService;
+import com.laawe.purchasing.auth.util.LogRequestBuilderHelper;
+import com.laawe.purchasing.auth.util.TimeHelper;
 import com.nimbusds.jwt.JWTClaimsSet;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
@@ -27,7 +30,7 @@ import java.time.Instant;
 import java.util.HashMap;
 import java.util.Map;
 
-import static com.laawe.purchasing.auth.config.constant.AppConstant.SEVEN_DAYS_IN_MILLISECONDS;
+import static com.laawe.purchasing.auth.constant.AppConstant.*;
 
 @Slf4j
 @RequiredArgsConstructor
@@ -38,22 +41,23 @@ public class AuthServiceImpl implements AuthService {
     private final PasswordEncoder passwordEncoder;
     private final JWTService jwtService;
     private final RedisTemplate<String, String> redisTemplate;
+    private final LoggerProducerService loggerProducerService;
 
     @Override
-    public GenericApiResponse<LoginResponse> getLogin(LoginRequest loginRequest) {
+    public GenericApiResponse<LoginResponse> getLogin(LoginRequest loginRequest, HttpServletRequest httpServletRequest) {
 
         log.info("RECEIVE REQUEST LOGIN FOR IDENTIFIER {}", loginRequest.getIdentifier());
 
-        M_User user = userRepository.findByIdentifier(loginRequest.getIdentifier())
+        User user = userRepository.findByIdentifier(loginRequest.getIdentifier())
                 .orElseThrow(() -> new BusinessException(ResponseCode.INVALID_IDENTIFIER, Translator.toLocale(ResponseCode.INVALID_IDENTIFIER.getMessageKey())));
 
         if (!passwordEncoder.matches(loginRequest.getPassword(), user.getPassword())) {
             throw new BusinessException(ResponseCode.INVALID_PASSWORD, Translator.toLocale(ResponseCode.INVALID_PASSWORD.getMessageKey()));
         }
 
-        if (user.getStatus() == 2){
+        if (user.getStatus() == 2) {
             throw new BusinessException(ResponseCode.USER_NOT_ACTIVE, Translator.toLocale(ResponseCode.USER_NOT_ACTIVE.getMessageKey()));
-        }else if (user.getStatus() == 3){
+        } else if (user.getStatus() == 3) {
             throw new BusinessException(ResponseCode.USER_DELETED, Translator.toLocale(ResponseCode.USER_DELETED.getMessageKey()));
         }
 
@@ -84,7 +88,28 @@ public class AuthServiceImpl implements AuthService {
                 Duration.ofMillis(SEVEN_DAYS_IN_MILLISECONDS)
         );
 
+
         log.info("SUCCESS LOGIN FOR IDENTIFIER {}", loginRequest.getIdentifier());
+
+        String userAgent = httpServletRequest.getHeader(USER_AGENT);
+        String userIpAddress = httpServletRequest.getHeader(X_FORWARDER_FOR);
+
+        if (userIpAddress == null || userIpAddress.isEmpty() || UNKNOWN.equalsIgnoreCase(userIpAddress)) {
+            // Jika tidak ada header X-Forwarded-For, ambil IP secara langsung
+            userIpAddress = httpServletRequest.getRemoteAddr();
+        } else {
+            userIpAddress = userIpAddress.split(",")[0].trim();
+        }
+
+        LogRequest log = LogRequestBuilderHelper.buildAuthActivityLog(
+                "USER_LOGIN_SUCCESS",
+                user.getUsername(),
+                userIpAddress,
+                userAgent,
+                " User success login, without error."
+        );
+
+        loggerProducerService.sendMessage(log);
 
         return GenericApiResponse.success(data, "LOGIN SUCCESSFULLY");
     }
@@ -100,7 +125,7 @@ public class AuthServiceImpl implements AuthService {
     public GenericApiResponse<LoginResponse> getRefreshToken(RefreshTokenRequest refreshTokenRequest) {
         JWTClaimsSet claimsSet = jwtService.validateAndGetClaims(refreshTokenRequest.getRefreshToken());
         String username = claimsSet.getSubject();
-        M_User user = userRepository.findByUsername(username)
+        User user = userRepository.findByUsername(username)
                 .orElseThrow(() -> new BusinessException(ResponseCode.USER_NOT_FOUND, Translator.toLocale(ResponseCode.USER_NOT_FOUND.getMessageKey())));
 
         Map<String, Object> newClaims = new HashMap<>();

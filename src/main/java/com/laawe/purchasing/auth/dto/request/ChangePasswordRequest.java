@@ -1,4 +1,4 @@
-package com.laawe.purchasing.auth.model.request;
+package com.laawe.purchasing.auth.dto.request;
 
 import jakarta.validation.constraints.NotBlank;
 import lombok.Data;

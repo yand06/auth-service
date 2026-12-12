@@ -1,4 +1,4 @@
-package com.laawe.purchasing.auth.config.constant;
+package com.laawe.purchasing.auth.constant;
 
 public class AppConstant {
 
@@ -51,16 +51,17 @@ public class AppConstant {
     public static final String HEADER_AUTHORIZATION = "Authorization";
     public static final String BL_PREFIX = "BLACKLIST:";
     public static final String EMPTY = "";
-    public static final String SUCCESS_STATUS = "SUCCESS";
-    public static final String ERROR_STATUS = "ERROR";
     public static final Long ONE_HOURS_IN_MILLISECONDS = 3600000L;
     public static final Long SEVEN_DAYS_IN_MILLISECONDS = 604800000L;
     public static final String DEFAULT_PAGE = "1";
     public static final String DEFAULT_SIZE = "10";
     public static final String TEXT = "TEXT";
 
-    public static final String SUPERUSER_PASSWORD = "ADMIN12345";
     public static final String SUPERUSER_ROLE_NAME = "SUPERUSER";
     public static final String DEFAULT_PASSWORD = "12345678";
     public static final String USER = "user";
+    public static final String SERVICE_NAME = "AUTH-SERVICE";
+    public static final String USER_AGENT = "User-Agent";
+    public static final String X_FORWARDER_FOR = "X-Forwarded-For";
+    public static final String UNKNOWN = "unknown";
 }

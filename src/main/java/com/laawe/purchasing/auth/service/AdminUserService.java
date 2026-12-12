@@ -1,8 +1,8 @@
 package com.laawe.purchasing.auth.service;
 
-import com.laawe.purchasing.auth.model.request.ChangePasswordRequest;
-import com.laawe.purchasing.auth.model.request.UserRegisterRequest;
-import com.laawe.purchasing.auth.model.response.GenericApiResponse;
+import com.laawe.purchasing.auth.dto.request.ChangePasswordRequest;
+import com.laawe.purchasing.auth.dto.request.UserRegisterRequest;
+import com.laawe.purchasing.common.response.GenericApiResponse;
 
 public interface AdminUserService {
     GenericApiResponse<?> getProfile(String loggedInUserIdf);

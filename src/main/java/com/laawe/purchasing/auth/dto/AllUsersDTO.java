@@ -1,9 +1,9 @@
-package com.laawe.purchasing.auth.model.response;
+package com.laawe.purchasing.auth.dto;
 
 import java.time.LocalDateTime;
 import java.util.UUID;
 
-public record AllUsersResponse(
+public record AllUsersDTO(
         UUID idf,
         String fullName,
         String email,
@@ -11,10 +11,10 @@ public record AllUsersResponse(
         String roleName,
         String employeeId,
         String username,
-        String status,
-        String departmentName,
-        String officeLocation,
+        Integer statusCode,
         Boolean isAdmin,
-        LocalDateTime createdAt
+        LocalDateTime createdAt,
+        String userDetailDepartmentName,
+        String userOfficeLocation
 ) {
 }
