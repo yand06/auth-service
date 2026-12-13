@@ -21,10 +21,11 @@ public class UserDetail {
     @Column(name = USER_DETAIL_ID)
     private Long userDetailId;
 
+    @Builder.Default
     @Column(name = USER_DETAIL_IDF, unique = true, nullable = false, updatable = false)
     private UUID userDetailIdf = UUID.randomUUID();
 
-    @OneToOne(fetch = FetchType.EAGER)
+    @OneToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = USER_ID, nullable = false)
     private User user;
 

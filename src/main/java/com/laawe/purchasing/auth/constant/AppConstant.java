@@ -50,6 +50,14 @@ public class AppConstant {
     public static final String HEADER_X_USER_ID = "X-User-ID";
     public static final String HEADER_AUTHORIZATION = "Authorization";
     public static final String BL_PREFIX = "BLACKLIST:";
+    public static final String ACTIVE_SESSION_PREFIX = "ACTIVE_SESSION:";
+    public static final String CLAIM_USER_ID = "user_id";
+    public static final String CLAIM_USERNAME = "username";
+    public static final String CLAIM_ROLES = "roles";
+    public static final String CLAIM_TOKEN_TYPE = "token_type";
+    public static final String TOKEN_TYPE_ACCESS = "access";
+    public static final String TOKEN_TYPE_REFRESH = "refresh";
+    public static final String ROLE_PREFIX = "ROLE_";
     public static final String EMPTY = "";
     public static final Long ONE_HOURS_IN_MILLISECONDS = 3600000L;
     public static final Long SEVEN_DAYS_IN_MILLISECONDS = 604800000L;

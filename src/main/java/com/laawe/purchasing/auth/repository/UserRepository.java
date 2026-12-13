@@ -2,11 +2,12 @@ package com.laawe.purchasing.auth.repository;
 
 import com.laawe.purchasing.auth.dto.AllUsersDTO;
 import com.laawe.purchasing.auth.entity.User;
-import io.lettuce.core.dynamic.annotation.Param;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
 import java.util.Optional;
@@ -14,6 +15,7 @@ import java.util.UUID;
 
 @Repository
 public interface UserRepository extends JpaRepository<User, Long> {
+    @EntityGraph(attributePaths = {"role"})
     Optional<User> findByUsername(String username);
 
     Optional<User> findByIdf(UUID idf);
@@ -24,6 +26,7 @@ public interface UserRepository extends JpaRepository<User, Long> {
 
     boolean existsByPhoneNumber(String phoneNumber);
 
+    @EntityGraph(attributePaths = {"role"})
     @Query("SELECT u FROM User u WHERE u.username = :identifier OR u.email = :identifier OR u.phoneNumber = :identifier")
     Optional<User> findByIdentifier(@Param("identifier") String identifier);
 
@@ -44,7 +47,7 @@ public interface UserRepository extends JpaRepository<User, Long> {
                 )
                 FROM User u
                 LEFT JOIN u.role r
-                LEFT JOIN u.userDetail ud
+                LEFT JOIN UserDetail ud ON ud.user = u
                 WHERE r.name <> 'SUPERUSER'
             """)
     Page<AllUsersDTO> findAllIsSuperUsers(Pageable pageable);

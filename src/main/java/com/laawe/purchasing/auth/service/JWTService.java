@@ -9,8 +9,16 @@ import java.util.Map;
 
 public interface JWTService {
     TokenInfo generateToken(String username, Map<String, Object> claims);
+
     TokenInfo generateRefreshToken(String username, Map<String, Object> claims);
-    void revokeAuthAccessToken(HttpServletRequest serverHttpRequest);
-    void revokeAuthRefreshToken(LogoutRequest logoutRequest);
+
+    String revokeAuthAccessToken(HttpServletRequest serverHttpRequest);
+
+    String revokeAuthRefreshToken(LogoutRequest logoutRequest);
+
     JWTClaimsSet validateAndGetClaims(String token);
+
+    JWTClaimsSet validateRefreshToken(String token);
+
+    boolean isTokenBlacklisted(String jti);
 }

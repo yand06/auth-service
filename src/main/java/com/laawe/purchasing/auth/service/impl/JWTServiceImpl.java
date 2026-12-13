@@ -1,11 +1,13 @@
 package com.laawe.purchasing.auth.service.impl;
 
+import com.laawe.purchasing.auth.config.JwtConfig;
 import com.laawe.purchasing.auth.dto.request.LogoutRequest;
 import com.laawe.purchasing.auth.dto.response.TokenInfo;
+import com.laawe.purchasing.auth.service.JWTService;
 import com.laawe.purchasing.common.constant.ResponseCode;
 import com.laawe.purchasing.common.exception.BusinessException;
 import com.laawe.purchasing.common.i18n.Translator;
-import com.laawe.purchasing.auth.service.JWTService;
+import com.nimbusds.jose.JOSEException;
 import com.nimbusds.jose.JWSAlgorithm;
 import com.nimbusds.jose.JWSHeader;
 import com.nimbusds.jose.JWSSigner;
@@ -14,14 +16,15 @@ import com.nimbusds.jose.crypto.MACSigner;
 import com.nimbusds.jose.crypto.MACVerifier;
 import com.nimbusds.jwt.JWTClaimsSet;
 import com.nimbusds.jwt.SignedJWT;
+import jakarta.annotation.PostConstruct;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
 
+import java.nio.charset.StandardCharsets;
 import java.text.ParseException;
 import java.time.Duration;
 import java.util.Date;
@@ -36,137 +39,195 @@ import static com.laawe.purchasing.auth.constant.AppConstant.*;
 @Service
 public class JWTServiceImpl implements JWTService {
 
-    @Value("${jwt.secret}")
-    private String secret;
-
+    private final JwtConfig jwtConfig;
     private final StringRedisTemplate redisTemplate;
+
+    private volatile JWSSigner signer;
+    private volatile JWSVerifier verifier;
+
+    @PostConstruct
+    public void init() {
+        byte[] secretBytes = jwtConfig.getSecret().getBytes(StandardCharsets.UTF_8);
+        try {
+            this.signer = new MACSigner(secretBytes);
+            this.verifier = new MACVerifier(secretBytes);
+        } catch (JOSEException e) {
+            throw new IllegalStateException("Failed to initialize JWT signer/verifier", e);
+        }
+    }
+
+    private JWSSigner getSigner() {
+        if (signer == null) {
+            init();
+        }
+        return signer;
+    }
+
+    private JWSVerifier getVerifier() {
+        if (verifier == null) {
+            init();
+        }
+        return verifier;
+    }
 
     @Override
     public TokenInfo generateToken(String username, Map<String, Object> claims) {
-        return buildAndSignToken(username, claims, ONE_HOURS_IN_MILLISECONDS);
+        Map<String, Object> accessClaims = new HashMap<>();
+        if (claims != null) {
+            accessClaims.putAll(claims);
+        }
+        accessClaims.put(CLAIM_USERNAME, username);
+        accessClaims.put(CLAIM_TOKEN_TYPE, TOKEN_TYPE_ACCESS);
+
+        long expirationMs = jwtConfig.getExpiration() != null ? jwtConfig.getExpiration() : ONE_HOURS_IN_MILLISECONDS;
+        return buildAndSignToken(username, accessClaims, expirationMs);
     }
 
     @Override
     public TokenInfo generateRefreshToken(String username, Map<String, Object> claims) {
         Map<String, Object> refreshTokenClaims = new HashMap<>();
-        refreshTokenClaims.put("user_id", claims.get("user_id"));
+        if (claims != null && claims.containsKey(CLAIM_USER_ID)) {
+            refreshTokenClaims.put(CLAIM_USER_ID, claims.get(CLAIM_USER_ID));
+        }
+        refreshTokenClaims.put(CLAIM_USERNAME, username);
+        refreshTokenClaims.put(CLAIM_TOKEN_TYPE, TOKEN_TYPE_REFRESH);
 
-        return buildAndSignToken(username, refreshTokenClaims, SEVEN_DAYS_IN_MILLISECONDS);
+        long refreshExpirationMs = jwtConfig.getRefreshExpiration() != null
+                ? jwtConfig.getRefreshExpiration()
+                : SEVEN_DAYS_IN_MILLISECONDS;
+        return buildAndSignToken(username, refreshTokenClaims, refreshExpirationMs);
     }
 
     @Override
-    public void revokeAuthAccessToken(HttpServletRequest serverHttpRequest) {
+    public String revokeAuthAccessToken(HttpServletRequest serverHttpRequest) {
         String token = resolveToken(serverHttpRequest);
-        if (!StringUtils.hasText(token)) return;
-
-        revokeToken(token);
+        if (!StringUtils.hasText(token)) {
+            return null;
+        }
+        return revokeToken(token);
     }
 
     @Override
-    public void revokeAuthRefreshToken(LogoutRequest logoutRequest) {
+    public String revokeAuthRefreshToken(LogoutRequest logoutRequest) {
         String token = logoutRequest.getSecurityKey();
-        if (!StringUtils.hasText(token)) return;
-
-        revokeToken(token);
+        if (!StringUtils.hasText(token)) {
+            return null;
+        }
+        return revokeToken(token);
     }
 
-    private void revokeToken(String token){
+    private String revokeToken(String token) {
         try {
-            // Parse token
             SignedJWT signedJWT = SignedJWT.parse(token);
+            if (!signedJWT.verify(getVerifier())) {
+                throw new BusinessException(ResponseCode.UNAUTHORIZED, Translator.toLocale(ResponseCode.UNAUTHORIZED.getMessageKey()));
+            }
+
             JWTClaimsSet claimsSet = signedJWT.getJWTClaimsSet();
-
-            // Get JTI (JWT ID)
             String jti = claimsSet.getJWTID();
-            if (!StringUtils.hasText(jti)) return;
+            Date expiration = claimsSet.getExpirationTime();
+            String subject = claimsSet.getSubject();
 
-            // Calculate sisa umur token (Time to Live)
-            long expirationTime = claimsSet.getExpirationTime().getTime();
-            long ttlMs = Math.max(0L, expirationTime - System.currentTimeMillis());
+            if (!StringUtils.hasText(jti) || expiration == null) {
+                return subject;
+            }
 
-            // If token expired secara alami, tidak perlu di blacklist
-            if (ttlMs <= 0) return;
+            long ttlMs = Math.max(0L, expiration.getTime() - System.currentTimeMillis());
+            if (ttlMs <= 0) {
+                return subject;
+            }
 
-            // Store to redis with ttl
             redisTemplate.opsForValue().set(BL_PREFIX + jti, EMPTY, Duration.ofMillis(ttlMs));
-
             log.info("TOKEN REVOKED SUCCESSFULLY --- jti = {} ttlMs = {}", jti, ttlMs);
-
-        } catch (BusinessException businessException) {
-            log.error("FAILED TO REVOKE TOKEN");
+            return subject;
+        } catch (BusinessException e) {
+            throw e;
+        } catch (ParseException | JOSEException e) {
             throw new BusinessException(ResponseCode.BAD_REQUEST, "FAILED TO REVOKE TOKEN");
-        } catch (ParseException e) {
-            throw new BusinessException(ResponseCode.BAD_REQUEST, "FAILED TO REVOKE TOKEN --- " + e);
         }
     }
 
     private TokenInfo buildAndSignToken(String username, Map<String, Object> claims, Long expirationMillis) {
         try {
-            JWSSigner signer = new MACSigner(secret);
+            String issuer = StringUtils.hasText(jwtConfig.getIssuer()) ? jwtConfig.getIssuer() : "http://localhost:8081";
+            long now = System.currentTimeMillis();
 
-            // 1. Mulai merakit data bawaan
             JWTClaimsSet.Builder claimsBuilder = new JWTClaimsSet.Builder()
                     .jwtID(UUID.randomUUID().toString())
                     .subject(username)
-                    .issuer("http://localhost:8081")
-                    .issueTime(new Date())
-                    .expirationTime(new Date(System.currentTimeMillis() + expirationMillis));
+                    .issuer(issuer)
+                    .issueTime(new Date(now))
+                    .expirationTime(new Date(now + expirationMillis));
 
-            // 2. Looping untuk memasukkan claims dinamis dari parameter
             if (claims != null) {
                 for (Map.Entry<String, Object> entry : claims.entrySet()) {
                     claimsBuilder.claim(entry.getKey(), entry.getValue());
                 }
             }
 
-            // 3. Bangun objek klaim
             JWTClaimsSet claimsSet = claimsBuilder.build();
             Long expirationTime = claimsSet.getExpirationTime().getTime();
 
-            // 4. Proses tanda tangan menggunakan algoritma HS256
             SignedJWT signedJWT = new SignedJWT(new JWSHeader(JWSAlgorithm.HS256), claimsSet);
-            signedJWT.sign(signer);
+            signedJWT.sign(getSigner());
 
             return new TokenInfo(signedJWT.serialize(), expirationTime);
-
-        } catch (Exception e) {
-            throw new RuntimeException("FAILED TO GENERATE TOKEN --- ", e);
+        } catch (JOSEException e) {
+            throw new IllegalStateException("FAILED TO GENERATE TOKEN", e);
         }
     }
 
     @Override
     public JWTClaimsSet validateAndGetClaims(String token) {
         try {
-            // 1. Parse string menjadi objek JWT
             SignedJWT signedJWT = SignedJWT.parse(token);
-
-            // 2. Verifikasi tanda tangan menggunakan Secret Key
-            JWSVerifier verifier = new MACVerifier(secret.getBytes());
-            if (!signedJWT.verify(verifier)) {
+            if (!signedJWT.verify(getVerifier())) {
                 throw new BusinessException(ResponseCode.UNAUTHORIZED, Translator.toLocale(ResponseCode.UNAUTHORIZED.getMessageKey()));
             }
 
-            // 3. Cek apakah token sudah kedaluwarsa
             JWTClaimsSet claims = signedJWT.getJWTClaimsSet();
-            if (new Date().after(claims.getExpirationTime())) {
-                throw new RuntimeException("Token sudah expired!");
+            Date expiration = claims.getExpirationTime();
+            if (expiration == null || !new Date().before(expiration)) {
+                throw new BusinessException(ResponseCode.UNAUTHORIZED, Translator.toLocale(ResponseCode.UNAUTHORIZED.getMessageKey()));
             }
 
-            // 4. Jika aman, kembalikan isi payload-nya
-            return claims;
+            String jti = claims.getJWTID();
+            if (StringUtils.hasText(jti) && isTokenBlacklisted(jti)) {
+                throw new BusinessException(ResponseCode.UNAUTHORIZED, Translator.toLocale(ResponseCode.UNAUTHORIZED.getMessageKey()));
+            }
 
-        } catch (Exception e) {
-            throw new RuntimeException("Token tidak valid: " + e.getMessage());
+            return claims;
+        } catch (BusinessException e) {
+            throw e;
+        } catch (ParseException | JOSEException e) {
+            throw new BusinessException(ResponseCode.UNAUTHORIZED, Translator.toLocale(ResponseCode.UNAUTHORIZED.getMessageKey()));
         }
+    }
+
+    @Override
+    public JWTClaimsSet validateRefreshToken(String token) {
+        JWTClaimsSet claims = validateAndGetClaims(token);
+        try {
+            String tokenType = claims.getStringClaim(CLAIM_TOKEN_TYPE);
+            if (!TOKEN_TYPE_REFRESH.equals(tokenType)) {
+                throw new BusinessException(ResponseCode.UNAUTHORIZED, Translator.toLocale(ResponseCode.UNAUTHORIZED.getMessageKey()));
+            }
+            return claims;
+        } catch (ParseException e) {
+            throw new BusinessException(ResponseCode.UNAUTHORIZED, Translator.toLocale(ResponseCode.UNAUTHORIZED.getMessageKey()));
+        }
+    }
+
+    @Override
+    public boolean isTokenBlacklisted(String jti) {
+        return Boolean.TRUE.equals(redisTemplate.hasKey(BL_PREFIX + jti));
     }
 
     private String resolveToken(HttpServletRequest request) {
         String bearerToken = request.getHeader(HEADER_AUTHORIZATION);
-        if (StringUtils.hasText(bearerToken) && bearerToken.startsWith(HEADER_BEARER)){
-            return bearerToken.substring(7);
+        if (StringUtils.hasText(bearerToken) && bearerToken.startsWith(HEADER_BEARER)) {
+            return bearerToken.substring(HEADER_BEARER.length());
         }
         return null;
     }
-
 }
-

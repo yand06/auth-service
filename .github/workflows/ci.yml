@@ -16,6 +16,7 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
 
     steps:
       - name: Checkout Code
@@ -39,6 +40,7 @@ jobs:
 
   test:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
 
     services:
       postgres:
@@ -97,6 +99,7 @@ jobs:
       LAAWE_BOOTSTRAP_KFK_SERVER: localhost:9092
       LAAWE_AUTH_CONSUMER_GROUP: auth-ci
       JWT_SECRET: ci-test-jwt-secret-0123456789abcdef0123456789abcdef
+      TRACING_PROBABILITY: 0.0
 
     steps:
       - name: Checkout Code

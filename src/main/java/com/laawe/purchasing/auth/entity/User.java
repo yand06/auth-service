@@ -39,12 +39,9 @@ public class User {
     @Column(name = USER_FULL_NAME)
     private String fullName;
 
-    @ManyToOne(fetch = FetchType.EAGER)
+    @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = USER_ROLE_ID, nullable = false)
     private Role role;
-
-    @OneToOne(mappedBy = USER)
-    private UserDetail userDetail;
 
     @Column(name = USER_STATUS)
     private Integer status;
@@ -52,6 +49,7 @@ public class User {
     @Column(name = USER_CREATED_AT, updatable = false)
     private LocalDateTime createdAt;
 
+    @Builder.Default
     @Column(name = USER_IS_ADMIN)
     private Boolean isAdmin = false;
 

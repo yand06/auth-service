@@ -2,8 +2,8 @@ package com.laawe.purchasing.auth.controller;
 
 import com.laawe.purchasing.auth.dto.request.ChangePasswordRequest;
 import com.laawe.purchasing.auth.dto.request.UserRegisterRequest;
-import com.laawe.purchasing.common.response.GenericApiResponse;
 import com.laawe.purchasing.auth.service.AdminUserService;
+import com.laawe.purchasing.common.response.GenericApiResponse;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
@@ -13,6 +13,7 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 
 import static com.laawe.purchasing.auth.constant.AppConstant.*;
@@ -32,11 +33,8 @@ public class AdminUserController {
             @ApiResponse(responseCode = "200", description = "Profile returned"),
             @ApiResponse(responseCode = "401", description = "Unauthorized")
     })
-    public ResponseEntity<GenericApiResponse<?>> getProfile(
-            @Parameter(description = "Filled by the API gateway, not by the user", hidden = true)
-            @RequestHeader(name = HEADER_X_USER_ID) String loggedInUserIdf
-    ) {
-        return ResponseEntity.ok(adminUserService.getProfile(loggedInUserIdf));
+    public ResponseEntity<GenericApiResponse<?>> getProfile(Authentication authentication) {
+        return ResponseEntity.ok(adminUserService.getProfile(authentication.getName()));
     }
 
     @PostMapping(REGISTER_API)
@@ -44,14 +42,14 @@ public class AdminUserController {
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "User registered"),
             @ApiResponse(responseCode = "400", description = "Invalid payload"),
-            @ApiResponse(responseCode = "401", description = "Unauthorized")
+            @ApiResponse(responseCode = "401", description = "Unauthorized"),
+            @ApiResponse(responseCode = "403", description = "Forbidden")
     })
     public ResponseEntity<GenericApiResponse<?>> getRegister(
             @Valid @RequestBody UserRegisterRequest request,
-            @Parameter(description = "Filled by the API gateway, not by the user", hidden = true)
-            @RequestHeader(name = HEADER_X_USER_ID) String loggedInUserIdf
+            Authentication authentication
     ) {
-        return ResponseEntity.ok(adminUserService.getRegister(request, loggedInUserIdf));
+        return ResponseEntity.ok(adminUserService.getRegister(request, authentication.getName()));
     }
 
     @PatchMapping(CHANGE_PASSWORD_API)
@@ -63,28 +61,25 @@ public class AdminUserController {
     })
     public ResponseEntity<GenericApiResponse<?>> changePassword(
             @Valid @RequestBody ChangePasswordRequest changePasswordRequest,
-            @Parameter(description = "Filled by the API gateway, not by the user", hidden = true)
-            @RequestHeader(name = HEADER_X_USER_ID) String loggedInUserIdf
+            Authentication authentication
     ) {
-        return ResponseEntity.ok(adminUserService.changePassword(changePasswordRequest, loggedInUserIdf));
+        return ResponseEntity.ok(adminUserService.changePassword(changePasswordRequest, authentication.getName()));
     }
-
 
     @GetMapping(ALL_USERS_API)
     @Operation(summary = "List users", description = "Return a paginated list of users.")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Users returned"),
-            @ApiResponse(responseCode = "401", description = "Unauthorized")
+            @ApiResponse(responseCode = "401", description = "Unauthorized"),
+            @ApiResponse(responseCode = "403", description = "Forbidden")
     })
     public ResponseEntity<GenericApiResponse<?>> getAllUsers(
-            @Parameter(description = "Filled by the API gateway, not by the user", hidden = true)
-            @RequestHeader(name = HEADER_X_USER_ID) String loggedInUserIdf,
+            Authentication authentication,
             @Parameter(description = "Page number, starting at 1")
             @RequestParam(defaultValue = DEFAULT_PAGE) int page,
             @Parameter(description = "Page size")
             @RequestParam(defaultValue = DEFAULT_SIZE) int size
     ) {
-        return ResponseEntity.ok(adminUserService.getAllUsers(loggedInUserIdf, page, size));
+        return ResponseEntity.ok(adminUserService.getAllUsers(authentication.getName(), page, size));
     }
-
 }
