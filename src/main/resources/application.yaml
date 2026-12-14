@@ -29,6 +29,9 @@ spring:
     bootstrap-servers: ${LAAWE_BOOTSTRAP_KFK_SERVER}
     consumer:
       group-id: ${LAAWE_AUTH_CONSUMER_GROUP}
+  security:
+    filter:
+      dispatcher-types: request,error,async
 
 request-topic:
   create-log-topic: system-audit-logs
@@ -39,11 +42,14 @@ jwt:
   refresh-expiration: ${JWT_REFRESH_EXPIRATION:604800000}
   issuer: ${JWT_ISSUER:http://localhost:8081}
 
+gateway:
+  shared-secret: ${GATEWAY_SHARED_SECRET}
+
 management:
   endpoints:
     web:
       exposure:
-        include: health,info,metrics
+        include: health,info,metrics,prometheus
   tracing:
     sampling:
       probability: ${TRACING_PROBABILITY:1.0}

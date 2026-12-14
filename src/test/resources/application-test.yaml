@@ -1,3 +1,5 @@
+gateway:
+  shared-secret: test-gateway-secret
 management:
   tracing:
     sampling:
