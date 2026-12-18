@@ -33,6 +33,16 @@ spring:
     filter:
       dispatcher-types: request,error,async
 
+dev:
+  admin:
+    enabled: ${DEV_ADMIN_ENABLED:false}
+    username: ${DEV_ADMIN_USERNAME:devadmin}
+    password: ${DEV_ADMIN_PASSWORD:}
+    email: ${DEV_ADMIN_EMAIL:devadmin@example.com}
+    phone-number: ${DEV_ADMIN_PHONE_NUMBER:+620000000001}
+    full-name: ${DEV_ADMIN_FULL_NAME:Dev Admin}
+    employee-id: ${DEV_ADMIN_EMPLOYEE_ID:DEV-ADMIN}
+
 request-topic:
   create-log-topic: system-audit-logs
 
