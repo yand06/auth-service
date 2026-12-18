@@ -53,6 +53,10 @@ public class User {
     @Column(name = USER_IS_ADMIN)
     private Boolean isAdmin = false;
 
+    @Builder.Default
+    @Column(name = USER_MUST_CHANGE_PASSWORD)
+    private Boolean mustChangePassword = false;
+
     @Column(name = USER_EMPLOYEE_ID)
     private String employeeId;
 }

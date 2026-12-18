@@ -15,6 +15,7 @@ import com.laawe.purchasing.auth.repository.UserRepository;
 import com.laawe.purchasing.auth.service.AdminUserService;
 import com.laawe.purchasing.auth.service.kafka.producer.LoggerProducerService;
 import com.laawe.purchasing.auth.util.LogRequestBuilderHelper;
+import com.laawe.purchasing.auth.util.TempPasswordGenerator;
 import com.laawe.purchasing.common.constant.ResponseCode;
 import com.laawe.purchasing.common.dto.LogRequest;
 import com.laawe.purchasing.common.exception.BusinessException;
@@ -102,7 +103,7 @@ public class AdminUserServiceImpl implements AdminUserService {
         Role role = roleRepository.findByName(userRegisterRequest.getUserRole().toUpperCase())
                 .orElseThrow(() -> new BusinessException(ResponseCode.ROLE_NOT_FOUND, Translator.toLocale(ResponseCode.ROLE_NOT_FOUND.getMessageKey())));
 
-        String hashedPassword = passwordEncoder.encode(DEFAULT_PASSWORD);
+        String hashedPassword = passwordEncoder.encode(TempPasswordGenerator.generate());
         String employeeID = generateEmployeeId(userRegisterRequest.getUserDepartmentName(), userRegisterRequest.getUserRole().toUpperCase(), userRepository);
 
         User newUser = User.builder()

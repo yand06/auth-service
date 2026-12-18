@@ -27,6 +27,7 @@ public class AppConstant {
     public static final String USER_STATUS = "user_status";
     public static final String USER_CREATED_AT = "user_created_at";
     public static final String USER_IS_ADMIN = "user_is_admin";
+    public static final String USER_MUST_CHANGE_PASSWORD = "user_must_change_password";
     public static final String USER_EMPLOYEE_ID = "user_employee_id";
 
     /* M_ROLE TABLE */
@@ -54,6 +55,7 @@ public class AppConstant {
     public static final String CLAIM_USER_ID = "user_id";
     public static final String CLAIM_USERNAME = "username";
     public static final String CLAIM_ROLES = "roles";
+    public static final String CLAIM_MUST_CHANGE_PASSWORD = "must_change_password";
     public static final String CLAIM_TOKEN_TYPE = "token_type";
     public static final String TOKEN_TYPE_ACCESS = "access";
     public static final String TOKEN_TYPE_REFRESH = "refresh";
@@ -66,7 +68,6 @@ public class AppConstant {
     public static final String TEXT = "TEXT";
 
     public static final String SUPERUSER_ROLE_NAME = "SUPERUSER";
-    public static final String DEFAULT_PASSWORD = "12345678";
     public static final String USER = "user";
     public static final String SERVICE_NAME = "AUTH-SERVICE";
     public static final String USER_AGENT = "User-Agent";
