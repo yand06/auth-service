@@ -29,6 +29,7 @@ import java.time.Duration;
 import java.util.Optional;
 import java.util.UUID;
 
+import static com.laawe.purchasing.auth.constant.AppConstant.CLAIM_MUST_CHANGE_PASSWORD;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
@@ -126,6 +127,102 @@ class AuthServiceImplTest {
         assertEquals("00", res.getCode());
         verify(redisTemplate).delete("ACTIVE_SESSION:JOHNDOE");
         verify(loggerProducerService).sendMessage(any(LogRequest.class));
+    }
+
+    @Test
+    void loginAddsMustChangePasswordClaimAndFlag() {
+        User user = activeUser();
+        user.setMustChangePassword(true);
+        when(userRepository.findByIdentifier("johndoe")).thenReturn(Optional.of(user));
+        when(passwordEncoder.matches("Secret123!", "encoded")).thenReturn(true);
+        when(jwtService.generateToken(eq("johndoe"), anyMap())).thenReturn(new TokenInfo("access-jwt", System.currentTimeMillis() + 3600000));
+        when(jwtService.generateRefreshToken(eq("johndoe"), anyMap())).thenReturn(new TokenInfo("refresh-jwt", System.currentTimeMillis() + 604800000));
+        when(redisTemplate.opsForValue()).thenReturn(valueOperations);
+
+        HttpServletRequest req = mock(HttpServletRequest.class);
+        when(req.getHeader("User-Agent")).thenReturn("JUnit");
+        when(req.getHeader("X-Forwarded-For")).thenReturn("10.0.0.1");
+
+        LoginRequest loginReq = new LoginRequest();
+        loginReq.setIdentifier("johndoe");
+        loginReq.setPassword("Secret123!");
+
+        GenericApiResponse<LoginResponse> res = authService.getLogin(loginReq, req);
+
+        verify(jwtService).generateToken(eq("johndoe"), argThat(claims ->
+                Boolean.TRUE.equals(claims.get(CLAIM_MUST_CHANGE_PASSWORD))));
+        assertEquals(Boolean.TRUE, res.getData().getMustChangePassword());
+    }
+
+    @Test
+    void loginWhenFlagClearedOmitsTrueClaim() {
+        User user = activeUser();
+        user.setMustChangePassword(false);
+        when(userRepository.findByIdentifier("johndoe")).thenReturn(Optional.of(user));
+        when(passwordEncoder.matches("Secret123!", "encoded")).thenReturn(true);
+        when(jwtService.generateToken(eq("johndoe"), anyMap())).thenReturn(new TokenInfo("access-jwt", System.currentTimeMillis() + 3600000));
+        when(jwtService.generateRefreshToken(eq("johndoe"), anyMap())).thenReturn(new TokenInfo("refresh-jwt", System.currentTimeMillis() + 604800000));
+        when(redisTemplate.opsForValue()).thenReturn(valueOperations);
+
+        HttpServletRequest req = mock(HttpServletRequest.class);
+        when(req.getHeader("User-Agent")).thenReturn("JUnit");
+        when(req.getHeader("X-Forwarded-For")).thenReturn("10.0.0.1");
+
+        LoginRequest loginReq = new LoginRequest();
+        loginReq.setIdentifier("johndoe");
+        loginReq.setPassword("Secret123!");
+
+        GenericApiResponse<LoginResponse> res = authService.getLogin(loginReq, req);
+
+        verify(jwtService).generateToken(eq("johndoe"), argThat(claims ->
+                claims.containsKey(CLAIM_MUST_CHANGE_PASSWORD)
+                        && Boolean.FALSE.equals(claims.get(CLAIM_MUST_CHANGE_PASSWORD))));
+        assertEquals(Boolean.FALSE, res.getData().getMustChangePassword());
+    }
+
+    @Test
+    void refreshReflectsCurrentDatabaseFlag() {
+        User user = activeUser();
+        user.setMustChangePassword(true);
+
+        JWTClaimsSet claims = new JWTClaimsSet.Builder().subject("johndoe").build();
+        when(jwtService.validateRefreshToken("refresh-jwt")).thenReturn(claims);
+        when(redisTemplate.opsForValue()).thenReturn(valueOperations);
+        when(valueOperations.get("ACTIVE_SESSION:JOHNDOE")).thenReturn("refresh-jwt");
+        when(userRepository.findByUsername("johndoe")).thenReturn(Optional.of(user));
+        when(jwtService.generateToken(eq("johndoe"), anyMap())).thenReturn(new TokenInfo("new-access-jwt", System.currentTimeMillis() + 3600000));
+
+        RefreshTokenRequest req = new RefreshTokenRequest();
+        req.setRefreshToken("refresh-jwt");
+
+        GenericApiResponse<LoginResponse> res = authService.getRefreshToken(req);
+
+        verify(jwtService).generateToken(eq("johndoe"), argThat(newClaims ->
+                Boolean.TRUE.equals(newClaims.get(CLAIM_MUST_CHANGE_PASSWORD))));
+        assertEquals(Boolean.TRUE, res.getData().getMustChangePassword());
+    }
+
+    @Test
+    void refreshClearsFlagAfterPasswordChange() {
+        User user = activeUser();
+        user.setMustChangePassword(false);
+
+        JWTClaimsSet claims = new JWTClaimsSet.Builder().subject("johndoe").build();
+        when(jwtService.validateRefreshToken("refresh-jwt")).thenReturn(claims);
+        when(redisTemplate.opsForValue()).thenReturn(valueOperations);
+        when(valueOperations.get("ACTIVE_SESSION:JOHNDOE")).thenReturn("refresh-jwt");
+        when(userRepository.findByUsername("johndoe")).thenReturn(Optional.of(user));
+        when(jwtService.generateToken(eq("johndoe"), anyMap())).thenReturn(new TokenInfo("new-access-jwt", System.currentTimeMillis() + 3600000));
+
+        RefreshTokenRequest req = new RefreshTokenRequest();
+        req.setRefreshToken("refresh-jwt");
+
+        GenericApiResponse<LoginResponse> res = authService.getRefreshToken(req);
+
+        verify(jwtService).generateToken(eq("johndoe"), argThat(newClaims ->
+                newClaims.containsKey(CLAIM_MUST_CHANGE_PASSWORD)
+                        && Boolean.FALSE.equals(newClaims.get(CLAIM_MUST_CHANGE_PASSWORD))));
+        assertEquals(Boolean.FALSE, res.getData().getMustChangePassword());
     }
 
     private User activeUser() {

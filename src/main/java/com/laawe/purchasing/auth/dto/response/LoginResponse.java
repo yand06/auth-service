@@ -21,4 +21,5 @@ public class LoginResponse {
     private Instant userAccessExpiresIn;
     private String refreshToken;
     private Instant refreshExpiresIn;
+    private Boolean mustChangePassword;
 }

@@ -87,6 +87,29 @@ class JWTServiceImplTest {
     }
 
     @Test
+    void refreshTokenCopiesMustChangePasswordClaimWhenPresent() throws Exception {
+        when(redisTemplate.hasKey(anyString())).thenReturn(false);
+
+        TokenInfo refresh = jwtService.generateRefreshToken("johndoe", Map.of(
+                "user_id", "u1",
+                "must_change_password", true
+        ));
+
+        JWTClaimsSet claims = jwtService.validateRefreshToken(refresh.token());
+        assertEquals(Boolean.TRUE, claims.getBooleanClaim("must_change_password"));
+    }
+
+    @Test
+    void refreshTokenOmitsMustChangePasswordClaimWhenAbsent() throws Exception {
+        when(redisTemplate.hasKey(anyString())).thenReturn(false);
+
+        TokenInfo refresh = jwtService.generateRefreshToken("johndoe", Map.of("user_id", "u1"));
+
+        JWTClaimsSet claims = jwtService.validateRefreshToken(refresh.token());
+        assertNull(claims.getClaim("must_change_password"));
+    }
+
+    @Test
     void revokeTokensWritesToRedisWithTtl() {
         when(redisTemplate.opsForValue()).thenReturn(valueOperations);
 

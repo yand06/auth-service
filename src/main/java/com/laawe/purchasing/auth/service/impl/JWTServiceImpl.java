@@ -89,6 +89,9 @@ public class JWTServiceImpl implements JWTService {
         if (claims != null && claims.containsKey(CLAIM_USER_ID)) {
             refreshTokenClaims.put(CLAIM_USER_ID, claims.get(CLAIM_USER_ID));
         }
+        if (claims != null && claims.containsKey(CLAIM_MUST_CHANGE_PASSWORD)) {
+            refreshTokenClaims.put(CLAIM_MUST_CHANGE_PASSWORD, claims.get(CLAIM_MUST_CHANGE_PASSWORD));
+        }
         refreshTokenClaims.put(CLAIM_USERNAME, username);
         refreshTokenClaims.put(CLAIM_TOKEN_TYPE, TOKEN_TYPE_REFRESH);
 

@@ -58,11 +58,12 @@ public class AuthServiceImpl implements AuthService {
         validateUserStatus(user);
 
         String roleName = user.getRole().getName();
-        Map<String, Object> claims = Map.of(
-                CLAIM_USER_ID, user.getIdf().toString(),
-                CLAIM_USERNAME, user.getUsername(),
-                CLAIM_ROLES, roleName
-        );
+        boolean mustChangePassword = Boolean.TRUE.equals(user.getMustChangePassword());
+        Map<String, Object> claims = new HashMap<>();
+        claims.put(CLAIM_USER_ID, user.getIdf().toString());
+        claims.put(CLAIM_USERNAME, user.getUsername());
+        claims.put(CLAIM_ROLES, roleName);
+        claims.put(CLAIM_MUST_CHANGE_PASSWORD, mustChangePassword);
 
         TokenInfo token = jwtService.generateToken(user.getUsername(), claims);
         TokenInfo refreshToken = jwtService.generateRefreshToken(user.getUsername(), claims);
@@ -77,7 +78,8 @@ public class AuthServiceImpl implements AuthService {
                 .setAccessToken(token.token())
                 .setUserAccessExpiresIn(userExpiresIn)
                 .setRefreshToken(refreshToken.token())
-                .setRefreshExpiresIn(refreshTokenExpiresIn);
+                .setRefreshExpiresIn(refreshTokenExpiresIn)
+                .setMustChangePassword(mustChangePassword);
 
         redisTemplate.opsForValue().set(
                 ACTIVE_SESSION_PREFIX + user.getUsername().toUpperCase(),
@@ -141,10 +143,12 @@ public class AuthServiceImpl implements AuthService {
 
         validateUserStatus(user);
 
+        boolean mustChangePassword = Boolean.TRUE.equals(user.getMustChangePassword());
         Map<String, Object> newClaims = new HashMap<>();
         newClaims.put(CLAIM_USER_ID, user.getIdf().toString());
         newClaims.put(CLAIM_USERNAME, user.getUsername());
         newClaims.put(CLAIM_ROLES, user.getRole().getName());
+        newClaims.put(CLAIM_MUST_CHANGE_PASSWORD, mustChangePassword);
 
         TokenInfo newAccessToken = jwtService.generateToken(username, newClaims);
         Instant newAccessTokenExpiresIn = TimeHelper.toInstant(newAccessToken.expiresTime());
@@ -155,7 +159,8 @@ public class AuthServiceImpl implements AuthService {
                 .setUserFullName(user.getFullName())
                 .setUserRole(user.getRole().getName())
                 .setAccessToken(newAccessToken.token())
-                .setUserAccessExpiresIn(newAccessTokenExpiresIn);
+                .setUserAccessExpiresIn(newAccessTokenExpiresIn)
+                .setMustChangePassword(mustChangePassword);
 
         return GenericApiResponse.success(data, "REFRESH TOKEN SUCCESSFULLY");
     }
