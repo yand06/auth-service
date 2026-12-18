@@ -84,7 +84,7 @@ public class AdminUserServiceImpl implements AdminUserService {
 
     @Override
     @Transactional
-    public GenericApiResponse<?> getRegister(UserRegisterRequest userRegisterRequest, String loggedInUserIdf) {
+    public GenericApiResponse<RegisterUserResponse> getRegister(UserRegisterRequest userRegisterRequest, String loggedInUserIdf) {
         if (!Boolean.TRUE.equals(isUserAdmin(loggedInUserIdf, userRepository))) {
             throw new BusinessException(ResponseCode.FORBIDDEN, Translator.toLocale(ResponseCode.FORBIDDEN.getMessageKey()));
         }

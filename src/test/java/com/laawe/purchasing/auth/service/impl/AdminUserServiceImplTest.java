@@ -120,7 +120,7 @@ class AdminUserServiceImplTest {
         assertTrue(PasswordPolicy.isValid(response.tempPassword()));
         assertEquals("hashed:" + response.tempPassword(), saved.getPassword());
         assertNotEquals(response.tempPassword(), saved.getPassword());
-        assertTrue(saved.getMustChangePassword());
+        assertEquals(Boolean.TRUE, saved.getMustChangePassword());
         assertEquals(username, response.username());
         assertEquals(saved.getEmployeeId(), response.employeeId());
         assertEquals(username, saved.getUsername());
