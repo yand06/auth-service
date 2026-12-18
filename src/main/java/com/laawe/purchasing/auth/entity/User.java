@@ -54,7 +54,7 @@ public class User {
     private Boolean isAdmin = false;
 
     @Builder.Default
-    @Column(name = USER_MUST_CHANGE_PASSWORD)
+    @Column(name = USER_MUST_CHANGE_PASSWORD, nullable = false)
     private Boolean mustChangePassword = false;
 
     @Column(name = USER_EMPLOYEE_ID)
