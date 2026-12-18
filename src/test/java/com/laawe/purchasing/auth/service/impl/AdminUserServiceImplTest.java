@@ -119,8 +119,37 @@ class AdminUserServiceImplTest {
         assertEquals(ResponseCode.WEAK_PASSWORD, ex.getResponseCode());
         verify(userRepository, never()).save(any());
         verify(passwordEncoder, never()).encode(anyString());
+        verifyNoInteractions(loggerProducerService);
         assertEquals("old-hash", user.getPassword());
         assertTrue(user.getMustChangePassword());
+    }
+
+    @Test
+    void changePasswordRejectsLongAllLowercasePasswordWithoutSaving() {
+        UUID userId = UUID.randomUUID();
+        User user = User.builder()
+                .id(1L)
+                .idf(userId)
+                .username("johndoe")
+                .password("old-hash")
+                .mustChangePassword(true)
+                .build();
+
+        when(userRepository.findByIdf(userId)).thenReturn(Optional.of(user));
+        when(passwordEncoder.matches("oldPass", "old-hash")).thenReturn(true);
+        when(passwordEncoder.matches("alllowercase12", "old-hash")).thenReturn(false);
+
+        ChangePasswordRequest req = new ChangePasswordRequest();
+        req.setCurrentPassword("oldPass");
+        req.setNewPassword("alllowercase12");
+
+        BusinessException ex = assertThrows(BusinessException.class,
+                () -> adminUserService.changePassword(req, userId.toString()));
+
+        assertEquals(ResponseCode.WEAK_PASSWORD, ex.getResponseCode());
+        verify(userRepository, never()).save(any());
+        verify(passwordEncoder, never()).encode(anyString());
+        verifyNoInteractions(loggerProducerService);
     }
 
     @Test
@@ -145,10 +174,13 @@ class AdminUserServiceImplTest {
 
         adminUserService.changePassword(req, userId.toString());
 
-        assertFalse(user.getMustChangePassword());
-        assertEquals("new-hash", user.getPassword());
+        ArgumentCaptor<User> userCaptor = ArgumentCaptor.forClass(User.class);
+        verify(userRepository, times(1)).save(userCaptor.capture());
         verify(passwordEncoder).encode("StrongPass123!");
-        verify(userRepository, times(1)).save(user);
+
+        User saved = userCaptor.getValue();
+        assertFalse(saved.getMustChangePassword());
+        assertEquals("new-hash", saved.getPassword());
     }
 
     @Test
@@ -163,11 +195,11 @@ class AdminUserServiceImplTest {
                 .build();
 
         when(userRepository.findByIdf(userId)).thenReturn(Optional.of(user));
-        when(passwordEncoder.matches("StrongPass123!", "old-hash")).thenReturn(true);
+        when(passwordEncoder.matches("weakpass", "old-hash")).thenReturn(true);
 
         ChangePasswordRequest req = new ChangePasswordRequest();
-        req.setCurrentPassword("StrongPass123!");
-        req.setNewPassword("StrongPass123!");
+        req.setCurrentPassword("weakpass");
+        req.setNewPassword("weakpass");
 
         BusinessException ex = assertThrows(BusinessException.class,
                 () -> adminUserService.changePassword(req, userId.toString()));
