@@ -6,6 +6,7 @@ import com.laawe.purchasing.auth.dto.request.ChangePasswordRequest;
 import com.laawe.purchasing.auth.dto.request.UserRegisterRequest;
 import com.laawe.purchasing.auth.dto.response.AllUsersResponse;
 import com.laawe.purchasing.auth.dto.response.ProfileResponse;
+import com.laawe.purchasing.auth.dto.response.RegisterUserResponse;
 import com.laawe.purchasing.auth.entity.Role;
 import com.laawe.purchasing.auth.entity.User;
 import com.laawe.purchasing.auth.entity.UserDetail;
@@ -103,7 +104,8 @@ public class AdminUserServiceImpl implements AdminUserService {
         Role role = roleRepository.findByName(userRegisterRequest.getUserRole().toUpperCase())
                 .orElseThrow(() -> new BusinessException(ResponseCode.ROLE_NOT_FOUND, Translator.toLocale(ResponseCode.ROLE_NOT_FOUND.getMessageKey())));
 
-        String hashedPassword = passwordEncoder.encode(TempPasswordGenerator.generate());
+        String tempPassword = TempPasswordGenerator.generate();
+        String hashedPassword = passwordEncoder.encode(tempPassword);
         String employeeID = generateEmployeeId(userRegisterRequest.getUserDepartmentName(), userRegisterRequest.getUserRole().toUpperCase(), userRepository);
 
         User newUser = User.builder()
@@ -118,6 +120,7 @@ public class AdminUserServiceImpl implements AdminUserService {
                 .phoneNumber(userRegisterRequest.getUserPhoneNumber())
                 .createdAt(LocalDateTime.now())
                 .employeeId(employeeID)
+                .mustChangePassword(true)
                 .build();
 
         UserDetail newUserDetail = UserDetail.builder()
@@ -146,7 +149,10 @@ public class AdminUserServiceImpl implements AdminUserService {
         );
         loggerProducerService.sendMessage(auditLog);
 
-        return GenericApiResponse.success(null, "SUCCESSFULLY REGISTER USER");
+        return GenericApiResponse.success(
+                new RegisterUserResponse(newUser.getUsername(), employeeID, tempPassword),
+                "SUCCESSFULLY REGISTER USER"
+        );
     }
 
     @Override

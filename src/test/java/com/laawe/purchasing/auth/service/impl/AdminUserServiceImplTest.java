@@ -2,14 +2,18 @@ package com.laawe.purchasing.auth.service.impl;
 
 import com.laawe.purchasing.auth.dto.request.ChangePasswordRequest;
 import com.laawe.purchasing.auth.dto.request.UserRegisterRequest;
+import com.laawe.purchasing.auth.dto.response.RegisterUserResponse;
+import com.laawe.purchasing.auth.entity.Role;
 import com.laawe.purchasing.auth.entity.User;
 import com.laawe.purchasing.auth.repository.RoleRepository;
 import com.laawe.purchasing.auth.repository.UserDetailRepository;
 import com.laawe.purchasing.auth.repository.UserRepository;
 import com.laawe.purchasing.auth.service.kafka.producer.LoggerProducerService;
+import com.laawe.purchasing.auth.util.PasswordPolicy;
 import com.laawe.purchasing.common.constant.ResponseCode;
 import com.laawe.purchasing.common.dto.LogRequest;
 import com.laawe.purchasing.common.exception.BusinessException;
+import com.laawe.purchasing.common.response.GenericApiResponse;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
@@ -23,6 +27,7 @@ import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
@@ -87,5 +92,103 @@ class AdminUserServiceImplTest {
         verify(loggerProducerService).sendMessage(captor.capture());
         assertEquals("USER_PASSWORD_CHANGED", captor.getValue().getAuditLogAction());
         assertFalse(captor.getValue().getAuditLogNewData().toString().contains("newPass"));
+    }
+
+    @Test
+    void registerStoresHashedTempPasswordAndReturnsPlaintextOnce() {
+        UUID actorId = UUID.randomUUID();
+        String username = "johndoe";
+        String email = "john.doe@example.com";
+        String phone = "081234567890";
+        UserRegisterRequest request = registerRequest(username, email, phone);
+        stubSuccessfulRegistration(actorId, username, email, phone);
+        when(userRepository.getNextEmployeeSequence()).thenReturn(7L);
+        when(passwordEncoder.encode(anyString())).thenAnswer(inv -> "hashed:" + inv.getArgument(0));
+
+        ArgumentCaptor<User> userCaptor = ArgumentCaptor.forClass(User.class);
+
+        GenericApiResponse<?> result = adminUserService.getRegister(request, actorId.toString());
+
+        verify(userRepository).save(userCaptor.capture());
+        verify(passwordEncoder).encode(anyString());
+        User saved = userCaptor.getValue();
+        RegisterUserResponse response = assertInstanceOf(RegisterUserResponse.class, result.getData());
+
+        assertEquals("SUCCESSFULLY REGISTER USER", result.getMessage());
+        assertNotNull(response.tempPassword());
+        assertTrue(response.tempPassword().matches("^[A-Za-z0-9]{16}$"));
+        assertTrue(PasswordPolicy.isValid(response.tempPassword()));
+        assertEquals("hashed:" + response.tempPassword(), saved.getPassword());
+        assertNotEquals(response.tempPassword(), saved.getPassword());
+        assertTrue(saved.getMustChangePassword());
+        assertEquals(username, response.username());
+        assertEquals(saved.getEmployeeId(), response.employeeId());
+        assertEquals(username, saved.getUsername());
+    }
+
+    @Test
+    void registerDoesNotLogTempPassword() {
+        UUID actorId = UUID.randomUUID();
+        String username = "janedoe";
+        String email = "jane.doe@example.com";
+        String phone = "081234567891";
+        UserRegisterRequest request = registerRequest(username, email, phone);
+        stubSuccessfulRegistration(actorId, username, email, phone);
+        when(userRepository.getNextEmployeeSequence()).thenReturn(8L);
+        when(passwordEncoder.encode(anyString())).thenAnswer(inv -> "hashed:" + inv.getArgument(0));
+
+        ArgumentCaptor<User> userCaptor = ArgumentCaptor.forClass(User.class);
+        ArgumentCaptor<LogRequest> logCaptor = ArgumentCaptor.forClass(LogRequest.class);
+
+        GenericApiResponse<?> result = adminUserService.getRegister(request, actorId.toString());
+
+        verify(userRepository).save(userCaptor.capture());
+        verify(loggerProducerService).sendMessage(logCaptor.capture());
+        RegisterUserResponse response = assertInstanceOf(RegisterUserResponse.class, result.getData());
+        String auditData = logCaptor.getValue().getAuditLogNewData().toString();
+
+        assertEquals("USER_REGISTERED", logCaptor.getValue().getAuditLogAction());
+        assertFalse(auditData.contains(response.tempPassword()));
+        assertFalse(auditData.contains(userCaptor.getValue().getPassword()));
+    }
+
+    @Test
+    void registerGeneratesDifferentTempPasswordsForDifferentUsers() {
+        UUID actorId = UUID.randomUUID();
+        UserRegisterRequest first = registerRequest("johndoe", "john.doe@example.com", "081234567890");
+        UserRegisterRequest second = registerRequest("janedoe", "jane.doe@example.com", "081234567891");
+        stubSuccessfulRegistration(actorId, "johndoe", "john.doe@example.com", "081234567890");
+        stubSuccessfulRegistration(actorId, "janedoe", "jane.doe@example.com", "081234567891");
+        when(userRepository.getNextEmployeeSequence()).thenReturn(7L, 8L);
+        when(passwordEncoder.encode(anyString())).thenAnswer(inv -> "hashed:" + inv.getArgument(0));
+
+        RegisterUserResponse firstResponse = assertInstanceOf(RegisterUserResponse.class,
+                adminUserService.getRegister(first, actorId.toString()).getData());
+        RegisterUserResponse secondResponse = assertInstanceOf(RegisterUserResponse.class,
+                adminUserService.getRegister(second, actorId.toString()).getData());
+
+        assertNotEquals(firstResponse.tempPassword(), secondResponse.tempPassword());
+    }
+
+    private UserRegisterRequest registerRequest(String username, String email, String phone) {
+        UserRegisterRequest request = new UserRegisterRequest();
+        request.setUserUsername(username);
+        request.setUserEmail(email);
+        request.setUserPhoneNumber(phone);
+        request.setUserFullName("John Doe");
+        request.setUserRole("ADMIN");
+        request.setUserStatus(1);
+        request.setUserIsAdmin(false);
+        request.setUserDepartmentName("Engineering");
+        request.setUserOfficeLocation("Jakarta");
+        return request;
+    }
+
+    private void stubSuccessfulRegistration(UUID actorId, String username, String email, String phone) {
+        when(userRepository.isUserAdmin(actorId)).thenReturn(true);
+        when(userRepository.existsByUsername(username)).thenReturn(false);
+        when(userRepository.existsByEmail(email)).thenReturn(false);
+        when(userRepository.existsByPhoneNumber(phone)).thenReturn(false);
+        when(roleRepository.findByName("ADMIN")).thenReturn(Optional.of(Role.builder().name("ADMIN").build()));
     }
 }
