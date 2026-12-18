@@ -40,7 +40,7 @@ Base path `/api/v1/auth`:
 .\mvnw.cmd spring-boot:run
 ```
 
-Tests need running Postgres, Redis and Kafka instances:
+Tests need Docker running. Integration tests start Postgres, Redis and Kafka automatically with Testcontainers:
 
 ```powershell
 .\mvnw.cmd test

@@ -1,5 +1,6 @@
 package com.laawe.purchasing.auth.config;
 
+import com.laawe.purchasing.auth.support.AbstractIntegrationTest;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
@@ -15,7 +16,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
 @TestPropertySource(properties = "management.prometheus.metrics.export.enabled=true")
-class ActuatorSecurityTest {
+class ActuatorSecurityTest extends AbstractIntegrationTest {
 
     @Autowired
     private MockMvc mockMvc;
