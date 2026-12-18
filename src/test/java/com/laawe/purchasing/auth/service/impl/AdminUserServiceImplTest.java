@@ -79,19 +79,101 @@ class AdminUserServiceImplTest {
 
         when(userRepository.findByIdf(userId)).thenReturn(Optional.of(user));
         when(passwordEncoder.matches("oldPass", "old-hash")).thenReturn(true);
-        when(passwordEncoder.matches("newPass", "old-hash")).thenReturn(false);
-        when(passwordEncoder.encode("newPass")).thenReturn("new-hash");
+        when(passwordEncoder.matches("StrongPass123!", "old-hash")).thenReturn(false);
+        when(passwordEncoder.encode("StrongPass123!")).thenReturn("new-hash");
 
         ChangePasswordRequest req = new ChangePasswordRequest();
         req.setCurrentPassword("oldPass");
-        req.setNewPassword("newPass");
+        req.setNewPassword("StrongPass123!");
 
         adminUserService.changePassword(req, userId.toString());
 
         ArgumentCaptor<LogRequest> captor = ArgumentCaptor.forClass(LogRequest.class);
         verify(loggerProducerService).sendMessage(captor.capture());
         assertEquals("USER_PASSWORD_CHANGED", captor.getValue().getAuditLogAction());
-        assertFalse(captor.getValue().getAuditLogNewData().toString().contains("newPass"));
+        assertFalse(captor.getValue().getAuditLogNewData().toString().contains("StrongPass123!"));
+    }
+
+    @Test
+    void changePasswordRejectsWeakPasswordWithoutSaving() {
+        UUID userId = UUID.randomUUID();
+        User user = User.builder()
+                .id(1L)
+                .idf(userId)
+                .username("johndoe")
+                .password("old-hash")
+                .mustChangePassword(true)
+                .build();
+
+        when(userRepository.findByIdf(userId)).thenReturn(Optional.of(user));
+        when(passwordEncoder.matches("oldPass", "old-hash")).thenReturn(true);
+        when(passwordEncoder.matches("weakpass", "old-hash")).thenReturn(false);
+
+        ChangePasswordRequest req = new ChangePasswordRequest();
+        req.setCurrentPassword("oldPass");
+        req.setNewPassword("weakpass");
+
+        BusinessException ex = assertThrows(BusinessException.class,
+                () -> adminUserService.changePassword(req, userId.toString()));
+
+        assertEquals(ResponseCode.WEAK_PASSWORD, ex.getResponseCode());
+        verify(userRepository, never()).save(any());
+        verify(passwordEncoder, never()).encode(anyString());
+        assertEquals("old-hash", user.getPassword());
+        assertTrue(user.getMustChangePassword());
+    }
+
+    @Test
+    void changePasswordClearsMustChangePasswordFlag() {
+        UUID userId = UUID.randomUUID();
+        User user = User.builder()
+                .id(1L)
+                .idf(userId)
+                .username("johndoe")
+                .password("old-hash")
+                .mustChangePassword(true)
+                .build();
+
+        when(userRepository.findByIdf(userId)).thenReturn(Optional.of(user));
+        when(passwordEncoder.matches("oldPass", "old-hash")).thenReturn(true);
+        when(passwordEncoder.matches("StrongPass123!", "old-hash")).thenReturn(false);
+        when(passwordEncoder.encode("StrongPass123!")).thenReturn("new-hash");
+
+        ChangePasswordRequest req = new ChangePasswordRequest();
+        req.setCurrentPassword("oldPass");
+        req.setNewPassword("StrongPass123!");
+
+        adminUserService.changePassword(req, userId.toString());
+
+        assertFalse(user.getMustChangePassword());
+        assertEquals("new-hash", user.getPassword());
+        verify(passwordEncoder).encode("StrongPass123!");
+        verify(userRepository, times(1)).save(user);
+    }
+
+    @Test
+    void changePasswordRejectsSamePasswordBeforePolicyCheck() {
+        UUID userId = UUID.randomUUID();
+        User user = User.builder()
+                .id(1L)
+                .idf(userId)
+                .username("johndoe")
+                .password("old-hash")
+                .mustChangePassword(true)
+                .build();
+
+        when(userRepository.findByIdf(userId)).thenReturn(Optional.of(user));
+        when(passwordEncoder.matches("StrongPass123!", "old-hash")).thenReturn(true);
+
+        ChangePasswordRequest req = new ChangePasswordRequest();
+        req.setCurrentPassword("StrongPass123!");
+        req.setNewPassword("StrongPass123!");
+
+        BusinessException ex = assertThrows(BusinessException.class,
+                () -> adminUserService.changePassword(req, userId.toString()));
+
+        assertEquals(ResponseCode.PASSWORD_MUST_BE_DIFFERENT, ex.getResponseCode());
+        verify(userRepository, never()).save(any());
     }
 
     @Test

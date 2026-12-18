@@ -16,6 +16,7 @@ import com.laawe.purchasing.auth.repository.UserRepository;
 import com.laawe.purchasing.auth.service.AdminUserService;
 import com.laawe.purchasing.auth.service.kafka.producer.LoggerProducerService;
 import com.laawe.purchasing.auth.util.LogRequestBuilderHelper;
+import com.laawe.purchasing.auth.util.PasswordPolicy;
 import com.laawe.purchasing.auth.util.TempPasswordGenerator;
 import com.laawe.purchasing.common.constant.ResponseCode;
 import com.laawe.purchasing.common.dto.LogRequest;
@@ -178,8 +179,11 @@ public class AdminUserServiceImpl implements AdminUserService {
             );
         }
 
+        PasswordPolicy.validate(changePasswordRequest.getNewPassword());
+
         String newPassword = passwordEncoder.encode(changePasswordRequest.getNewPassword());
         user.setPassword(newPassword);
+        user.setMustChangePassword(false);
         userRepository.save(user);
 
         LogRequest auditLog = LogRequestBuilderHelper.buildDataChangeLog(
